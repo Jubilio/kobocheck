@@ -147,9 +147,40 @@ uv run main.py --programme-type msna --output_type dataset MOZ_MSNA_2026_dataset
 `summary`, `enumerators`, `pii_review`, `durations`, `not_checked` (form expressions that
 could not be evaluated, so nothing is silently skipped).
 
+## Claude Code agent: kobo-validator
+
+`.claude/` holds an optional [Claude Code](https://code.claude.com/docs/en/sub-agents)
+subagent that triages the flags. kobocheck finds the problems; the agent reads
+each flag in context and proposes a decision; a person approves it.
+
+1. Install kobocheck, then copy the `.claude` folder to the root of your data
+   project (or its contents to `~/.claude/` for all projects) and restart
+   Claude Code.
+2. Ask: *Use kobo-validator to validate data/export.xlsx with tools/form.xlsx
+   and audit/audit.zip.*
+3. Open the `_review.xlsx` it writes. Put `yes` in `approve`, or fill
+   `final_change_type` (and `final_new_value`) to decide otherwise.
+4. Ask it to apply the review file. Only approved rows change; the raw file is
+   never edited.
+
+The script `.claude/kobo-validator/kobo_validator.R` tests every proposal
+against the form, simulates them all and re-runs the checks. It refuses, for
+example, guessed numeric corrections, options outside the choice list and the
+removal of every copy of a duplicate. It also checks repeat groups (form rules,
+orphan rows, `repeat_count`), which are listed for manual correction.
+
+By default the agent uses the model of the conversation. To fix one, add a line
+such as `model: haiku` to the header of `.claude/agents/kobo-validator.md`.
+
+**Personal data.** What the agent reads is sent to the model. The files it is
+told to read have phone numbers, e-mails, GPS, name columns and enumerators
+masked or coded. A name typed inside a free-text answer is not detected, and
+the rule not to open the raw export is an instruction, not a technical block.
+The review and clean-data workbooks hold real data: do not commit them.
+
 ## Known limits (v0.2.0)
 
-* Repeat groups are not checked.
+* Repeat groups are not checked by the package (the kobo-validator agent script checks them).
 * `jr:choice-name()`, `format-date()` and sums/counts over repeats are not
   evaluated; they are listed under `not_checked`.
 * Because Kobo enforces `relevant`, `required` and `constraint` during data
